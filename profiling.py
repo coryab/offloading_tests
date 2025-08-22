@@ -7,6 +7,7 @@ Additionally, the results will be stored in the results directory.
 
 # -*- coding: utf-8 -*-
 import subprocess
+import shutil
 import os
 import argparse
 import re
@@ -265,7 +266,18 @@ def get_average_in_ncu(filename, metric):
 def profile_omni(executable, kernel_name, metrics):
     """runs omniperf on executable, and collects passed metrics"""
 
-    profile_command = ["omniperf profile -n gpu -- " + executable]
+    # Choose existing profiler if there is one.
+    profiler = None
+    
+    if shutil.which("omniperf"):
+        profiler = "omniperf"
+    elif shutil.which("rocprof-compute"):
+        profiler = "rocprof-compute"
+    else:
+        raise Exception("Neither omniperf nor rocprof-compute found!")
+
+
+    profile_command = [f"{profiler} profile -n gpu -- {executable}"]
     # profile executable
     subprocess.run(profile_command, shell=True, check=True, stdout=subprocess.DEVNULL)
 
@@ -291,7 +303,7 @@ def profile_omni(executable, kernel_name, metrics):
 
     directory += folders[0]
     analyze_command = [
-        "omniperf analyze -p " + directory + " --list-stats > kernel_stats.txt"
+        f"{profiler} analyze -p {directory} --list-stats > kernel_stats.txt"
     ]
     subprocess.run(analyze_command, shell=True, check=True)
 
@@ -305,7 +317,7 @@ def profile_omni(executable, kernel_name, metrics):
 
         # get stats for passed kernelname
         analyze_command = (
-            "omniperf analyze -p "
+            f"{profiler} analyze -p "
             + directory
             + " -k "
             + kernel_number
@@ -323,7 +335,7 @@ def profile_omni(executable, kernel_name, metrics):
         )
     else:
         analyze_command = (
-            "omniperf analyze -p "
+            f"{profiler} analyze -p "
             + directory
             + " >  results/"
             + kernel_name
@@ -337,7 +349,7 @@ def profile_omni(executable, kernel_name, metrics):
 
         # get stats for all kernels
         analyze_command = (
-            "omniperf analyze -p " + directory + " > " + kernel_name + "_stats.txt"
+            "{profiler} analyze -p " + directory + " > " + kernel_name + "_stats.txt"
         )
         subprocess.run(analyze_command, shell=True, check=True)
 
